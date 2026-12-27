@@ -32,7 +32,7 @@ public static class MetricsWriter
         builder.AppendLine("# WinGuard benchmark results");
         builder.AppendLine();
         builder.AppendLine($"Run: **{results.Environment.RunTimestampUtc}**  ");
-        builder.AppendLine($"Machine: `{results.Environment.MachineName}` — {results.Environment.OsDescription} "
+        builder.AppendLine($"Machine: {results.Environment.OsDescription} "
             + $"({results.Environment.OsArchitecture}, {results.Environment.ProcessorCount} CPUs)  ");
         builder.AppendLine($"Runtime: {results.Environment.FrameworkDescription} (`{results.Environment.RuntimeIdentifier}`)  ");
         builder.AppendLine($"Telemetry source: `{results.Environment.TelemetrySource}` — {results.Environment.DetectorPlatformNote}");

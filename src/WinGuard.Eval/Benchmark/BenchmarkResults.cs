@@ -22,7 +22,6 @@ public sealed record LatencyResult(
 /// <summary>Environment description recorded alongside the numbers.</summary>
 public sealed record EnvironmentInfo(
     string RunTimestampUtc,
-    string MachineName,
     string OsDescription,
     string OsArchitecture,
     string ProcessArchitecture,

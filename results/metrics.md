@@ -1,7 +1,7 @@
 # WinGuard benchmark results
 
 Run: **2026-10-16T07:50:02.1641490+00:00**  
-Machine: `Abhirams-MacBook-Air` — Darwin 27.0.0 Darwin Kernel Version 27.0.0: Tue Aug 11 21:05:41 PDT 2026; root:xnu-13432.1.9~1/RELEASE_ARM64_T8122 (Arm64, 8 CPUs)  
+Machine: Darwin 27.0.0 Darwin Kernel Version 27.0.0: Tue Aug 11 21:05:41 PDT 2026; root:xnu-13432.1.9~1/RELEASE_ARM64_T8122 (Arm64, 8 CPUs)  
 Runtime: .NET 8.0.31 (`osx-arm64`)  
 Telemetry source: `ReplayTelemetrySource` — Corpus replay: the Win32/ETW collector requires Windows and is compiled but not exercised on this host.
 

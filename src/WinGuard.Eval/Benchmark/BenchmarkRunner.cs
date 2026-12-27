@@ -137,7 +137,6 @@ public sealed class BenchmarkRunner
         // ---------------------------------------------------------------
         var environment = new EnvironmentInfo(
             DateTimeOffset.UtcNow.ToString("O"),
-            Environment.MachineName,
             RuntimeInformation.OSDescription,
             RuntimeInformation.OSArchitecture.ToString(),
             RuntimeInformation.ProcessArchitecture.ToString(),
@@ -156,8 +155,8 @@ public sealed class BenchmarkRunner
 
         return new BenchmarkResults(
             environment,
-            Path.GetFullPath(_options.LabeledCorpusPath),
-            Path.GetFullPath(_options.BenignCorpusPath),
+            RelativePath(_options.LabeledCorpusPath),
+            RelativePath(_options.BenignCorpusPath),
             labeled.SnapshotCount,
             labeled.TamperedSnapshotCount,
             labeled.LabeledRuleInstances,
@@ -181,6 +180,9 @@ public sealed class BenchmarkRunner
             _options.TestCount,
             _options.Notes);
     }
+
+    private static string RelativePath(string path) =>
+        Path.GetRelativePath(Directory.GetCurrentDirectory(), path).Replace('\\', '/');
 
     private static RuleMetricsResult ToResult(RuleMetrics metrics)
         => new(

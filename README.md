@@ -227,9 +227,9 @@ produced by the command in §6.
 
 ```
 Run:       2026-10-16T07:50:02Z
-Machine:   Abhirams-MacBook-Air — Darwin 27.0.0 (Arm64, 8 CPUs), .NET 8.0.31 (osx-arm64)
+Machine:   MacBook Air — Darwin 27.0.0 (Arm64, 8 CPUs), .NET 8.0.31 (osx-arm64)
 Telemetry: ReplayTelemetrySource (the Win32/ETW collector requires Windows; it is compiled by CI
-           on windows-latest but not exercised on this host)
+           on windows-latest but was not exercised in this run)
 Tests:     130 passing
 ```
 
