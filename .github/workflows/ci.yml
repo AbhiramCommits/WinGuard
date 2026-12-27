@@ -24,6 +24,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: No local paths in committed files
+        shell: bash
+        run: |
+          if git grep -n '/[U]sers/' -- ':!*.lock'; then
+            echo "Local paths found: write them relative to the repo root."; exit 1
+          fi
 
       - name: Set up .NET 8
         uses: actions/setup-dotnet@v4

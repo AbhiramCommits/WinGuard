@@ -1,7 +1,6 @@
 {
   "environment": {
     "runTimestampUtc": "2026-10-16T07:50:02.1641490\u002B00:00",
-    "machineName": "Abhirams-MacBook-Air",
     "osDescription": "Darwin 27.0.0 Darwin Kernel Version 27.0.0: Tue Aug 11 21:05:41 PDT 2026; root:xnu-13432.1.9~1/RELEASE_ARM64_T8122",
     "osArchitecture": "Arm64",
     "processArchitecture": "Arm64",
@@ -11,8 +10,8 @@
     "telemetrySource": "ReplayTelemetrySource",
     "detectorPlatformNote": "Corpus replay: the Win32/ETW collector requires Windows and is compiled but not exercised on this host."
   },
-  "labeledCorpusPath": "/Users/abhiramkasireddi/WinGuard/data/corpus/labeled.jsonl",
-  "benignCorpusPath": "/Users/abhiramkasireddi/WinGuard/data/corpus/benign.jsonl",
+  "labeledCorpusPath": "data/corpus/labeled.jsonl",
+  "benignCorpusPath": "data/corpus/benign.jsonl",
   "labeledCorpusSnapshots": 2000,
   "labeledCorpusTamperedSnapshots": 300,
   "labeledRuleInstances": 440,
