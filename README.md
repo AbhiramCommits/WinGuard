@@ -25,7 +25,7 @@ I wrote a small signed test program that tampers only with itself, or with a sec
 | Start and stop within 5 seconds | none, but it must be seen | 0 / 3 | 3 / 3 |
 | Load and unload a DLL at once | R001, R002 | 0 / 3 | 3 / 3 |
 
-A run counts only when exactly the expected alarms go off. The first version found every change it looked at, but R006 also went off for every process.
+A run counts only when exactly the expected alarms go off. The first version found every change it looked at, but R006 also went off for every process, so its 3 / 3 on the header test means nothing. It never saw the last two.
 
 Normal use, with a build, Python, Node, PowerShell and Edge running for two minutes:
 
