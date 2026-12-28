@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Microsoft.Extensions.Options;
 using WinGuard.Agent;
 using WinGuard.Agent.Api;
@@ -37,11 +38,16 @@ if (OperatingSystem.IsWindows())
     // throws PlatformNotSupportedException anywhere else.
     builder.Services.AddSingleton<Win32EtwTelemetrySource>();
     var capture = builder.Configuration.GetSection(CaptureOptions.SectionName).Get<CaptureOptions>();
-    builder.Services.AddSingleton<ITelemetrySource>(sp =>
+    if (string.IsNullOrEmpty(capture?.Path))
     {
-        var source = sp.GetRequiredService<Win32EtwTelemetrySource>();
-        return string.IsNullOrEmpty(capture?.Path) ? source : new CapturingTelemetrySource(source, capture);
-    });
+        builder.Services.AddSingleton<ITelemetrySource>(CollectorOf);
+    }
+    else
+    {
+        [SupportedOSPlatform("windows")]
+        CapturingTelemetrySource Recorded(IServiceProvider sp) => new(CollectorOf(sp), capture);
+        builder.Services.AddSingleton<ITelemetrySource>(Recorded);
+    }
 }
 else
 {
@@ -85,3 +91,7 @@ builder.Services.AddHostedService<TelemetryWorker>();
 
 var host = builder.Build();
 host.Run();
+
+[SupportedOSPlatform("windows")]
+static Win32EtwTelemetrySource CollectorOf(IServiceProvider services)
+    => services.GetRequiredService<Win32EtwTelemetrySource>();

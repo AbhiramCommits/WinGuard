@@ -13,6 +13,8 @@
     3. The agent as a service under LocalService, as the installer sets it up.
 #>
 param(
+    [ValidateSet("normal", "tests", "between", "service", "all")]
+    [string]$Part = "all",
     [string]$Out = "recordings",
     [int]$NormalSeconds = 120,
     [int]$Repeats = 3
@@ -25,7 +27,8 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 
 dotnet publish src/WinGuard.Agent -c Release -o artifacts/agent --nologo -v quiet
-dotnet publish src/WinGuard.Api -c Release -o artifacts/api --nologo -v quiet
+if ($LASTEXITCODE -ne 0) { throw "the agent did not build" }
+if ($Part -in "normal", "all") { dotnet publish src/WinGuard.Api -c Release -o artifacts/api --nologo -v quiet }
 foreach ($name in "winguard_native", "testtarget") {
     cmake -S native/$name -B artifacts/$name -A x64 | Out-Null
     cmake --build artifacts/$name --config Release | Out-Null
@@ -63,6 +66,8 @@ function Start-Agent([string]$File, [double]$Seconds, [hashtable]$Settings = @{}
 }
 
 # 1. Normal use
+if ($Part -in "normal", "all") {
+$summary = [ordered]@{}
 $url = "http://localhost:5199"
 $database = Join-Path $root "artifacts/real.db"
 $env:ASPNETCORE_ENVIRONMENT = "Production"
@@ -116,6 +121,9 @@ $summary = [ordered]@{
 }
 $use | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
 Stop-Process -Id $api.Id -Force
+$summary | ConvertTo-Json | Set-Content "$Out/normal.json"
+$summary | Format-Table | Out-Host
+}
 
 # 2. Tests
 $near = Join-Path $target "harmless.dll"
@@ -129,6 +137,7 @@ $tests = [ordered]@{
     "private" = "private 60"
     "rwx" = "rwx 60"
 }
+if ($Part -in "tests", "all") {
 foreach ($round in 1..$Repeats) {
     foreach ($name in $tests.Keys) {
         $process = Start-Process $game -ArgumentList $tests[$name] -PassThru -NoNewWindow -RedirectStandardOutput "$Out/$name-$round.txt"
@@ -137,7 +146,11 @@ foreach ($round in 1..$Repeats) {
         if (-not $agent.WaitForExit(60000)) { $agent.Kill() }
         Get-Process game -ErrorAction SilentlyContinue | Stop-Process -Force
     }
+}
+}
 
+if ($Part -in "between", "all") {
+foreach ($round in 1..$Repeats) {
     # Things that start and end between two sweeps, 30 seconds apart as in the settings
     foreach ($name in "short", "brief") {
         $agent = Start-Agent "$name-$round.jsonl" 33 @{ Win32Telemetry__TargetProcessNames__0 = "game.exe" }
@@ -147,8 +160,11 @@ foreach ($round in 1..$Repeats) {
         if (-not $agent.WaitForExit(90000)) { $agent.Kill() }
     }
 }
+}
 
 # 3. As a service
+if ($Part -in "service", "all") {
+$summary = [ordered]@{}
 $service = "C:\WinGuardTest"
 Copy-Item artifacts/agent $service -Recurse -Force
 New-Item -ItemType Directory -Force "$service\data\spool" | Out-Null
@@ -168,6 +184,7 @@ if (Test-Path "$service\data\spool\service.jsonl") { Copy-Item "$service\data\sp
 Get-WinEvent -LogName Application -MaxEvents 40 -ErrorAction SilentlyContinue | Where-Object { $_.Message -match "WinGuard" } |
     ForEach-Object { $_.Message.Substring(0, [Math]::Min(600, $_.Message.Length)) } | Set-Content "$Out/service-events.log"
 
-$summary | ConvertTo-Json | Set-Content "$Out/machine.json"
+$summary | ConvertTo-Json | Set-Content "$Out/service.json"
 $summary | Format-Table | Out-Host
+}
 Get-ChildItem $Out | Select-Object Name, Length | Format-Table | Out-Host
