@@ -7,9 +7,8 @@
   file with that harvest. This file owns:
 
     * the install layout (Program Files\WinGuard\Agent + a data directory),
-    * the Windows Service registration, running as **LocalService** (least
-      privilege at runtime: no administrative rights beyond the process/ETW
-      access the collector requests),
+    * the Windows Service registration, running as LocalSystem
+      (LocalService cannot open any process but its own),
     * stop-on-upgrade / remove-on-uninstall behaviour,
     * automatic service restart on failure.
 
@@ -68,7 +67,7 @@
                         Type="ownProcess"
                         Start="auto"
                         ErrorControl="normal"
-                        Account="LocalService"
+                        Account="LocalSystem"
                         Vital="yes" />
 
         <!-- Stop on upgrade/uninstall instead of orphaning a running service. -->

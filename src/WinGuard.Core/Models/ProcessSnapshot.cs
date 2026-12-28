@@ -36,6 +36,12 @@ public sealed record ProcessSnapshot
     public ulong OnDiskImageSize { get; init; }
 
     /// <summary>
+    /// The image may be loaded at any address (ASLR), so a base that differs from the one on
+    /// disk is normal.
+    /// </summary>
+    public bool IsRelocatable { get; init; }
+
+    /// <summary>
     /// Marks the process as protected / high-value (a game client, a security
     /// product). Rules that only apply to protected processes gate on this.
     /// </summary>

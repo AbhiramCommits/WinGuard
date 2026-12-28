@@ -80,6 +80,7 @@ try {
     $env:Api__HeartbeatIntervalSeconds = "5"
     $env:Api__BatchSize = "50"
     $env:Api__SpoolDirectory = $spoolDir
+    $env:Replay__Enabled = "true"
     $env:Replay__CorpusPath = $Corpus
     $env:Replay__RatePerSecond = "0"
 

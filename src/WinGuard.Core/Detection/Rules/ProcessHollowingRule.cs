@@ -24,7 +24,7 @@ public sealed class ProcessHollowingRule : IDetectionRule
             return [];
         }
 
-        var baseMismatch = snapshot.ImageBaseAddress != snapshot.OnDiskImageBase;
+        var baseMismatch = !snapshot.IsRelocatable && snapshot.ImageBaseAddress != snapshot.OnDiskImageBase;
         var sizeMismatch = snapshot.PebImageSize != snapshot.OnDiskImageSize;
 
         if (!baseMismatch && !sizeMismatch)

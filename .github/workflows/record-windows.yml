@@ -1,0 +1,45 @@
+name: record on Windows
+
+on:
+  workflow_dispatch:
+
+jobs:
+  record:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [normal, tests, between, service]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Record
+        shell: pwsh
+        run: ./scripts/record-windows.ps1 -Part ${{ matrix.part }} -Out recordings
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recordings-${{ matrix.part }}
+          path: recordings/
+
+  score:
+    needs: record
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts/recordings
+      - run: dotnet run -c Release --project src/WinGuard.Eval -- windows artifacts/recordings
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scored
+          path: |
+            data/windows/
+            results/windows.json

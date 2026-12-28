@@ -118,6 +118,8 @@ void WG_CALL OnEvent(PEVENT_RECORD record, EtwSession* session)
     size = WG_PATH_CHARS * sizeof(wchar_t);
     ReadProperty(record, info, L"ImageName", reinterpret_cast<PBYTE>(evt.image_path), &size);
 
+    wcsncpy_s(evt.image_path, WG_PATH_CHARS, WgDevicePathToDos(evt.image_path).c_str(), _TRUNCATE);
+
     ULONG pidSize = sizeof(uint32_t);
     ReadProperty(record, info, L"ProcessID", reinterpret_cast<PBYTE>(&evt.pid), &pidSize);
 

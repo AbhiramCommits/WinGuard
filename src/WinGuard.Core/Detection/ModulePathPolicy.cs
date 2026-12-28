@@ -73,6 +73,11 @@ public static class ModulePathPolicy
     private static string Normalize(string path)
     {
         var normalized = path.Replace('/', '\\').Trim();
+        if (normalized.StartsWith(@"\\?\", StringComparison.Ordinal))
+        {
+            normalized = normalized[4..];
+        }
+
         return normalized.TrimEnd('\\');
     }
 }

@@ -7,5 +7,5 @@ public static class CoreInfo
     public const string AgentVersion = "1.0.0";
 
     /// <summary>Native collector ABI version the managed agent expects.</summary>
-    public const int NativeAbiVersion = 1;
+    public const int NativeAbiVersion = 2;
 }

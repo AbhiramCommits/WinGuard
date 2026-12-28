@@ -1,0 +1,6 @@
+{
+  "serviceStatus": "Running",
+  "serviceProcesses": 145,
+  "processesSeen": 128,
+  "names": "AzureArcSysTray.exe MSBuild.exe OpenConsole.exe Runner.Listener.exe Runner.Worker.exe RuntimeBroker.exe SMSvcHost.exe SearchHost.exe ServiceFabricLocalClusterManager.exe ShellHost.exe StartMenuExperienceHost.exe SystemPropertiesPerformance.exe TiWorker.exe TrustedInstaller.exe UserOOBEBroker.exe VBCSCompiler.exe WUDFHost.exe WaAppAgent.exe WaSecAgentProv.exe WinGuard.Agent.exe WindowsAzureGuestAgent.exe WindowsTerminal.exe WmiPrvSE.exe conhost.exe ctfmon.exe dwm.exe explorer.exe fontdrvhost.exe hosted-compute-agent lsass.exe mqsvc.exe msdtc.exe msiexec.exe provjobd.exe3536253228 pwsh.exe sihost.exe spoolsv.exe sqlwriter.exe sshd.exe svchost.exe taskhostw.exe vctip.exe vmcompute.exe vmms.exe winlogon.exe wslservice.exe"
+}

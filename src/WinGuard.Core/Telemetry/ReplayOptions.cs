@@ -7,6 +7,9 @@ public sealed class ReplayOptions
 {
     public const string SectionName = "Replay";
 
+    /// <summary>Replay the corpus on Windows too, instead of watching the machine.</summary>
+    public bool Enabled { get; set; }
+
     /// <summary>Path to the JSONL corpus. Relative paths resolve against the current directory.</summary>
     public string CorpusPath { get; set; } = "data/corpus/labeled.jsonl";
 

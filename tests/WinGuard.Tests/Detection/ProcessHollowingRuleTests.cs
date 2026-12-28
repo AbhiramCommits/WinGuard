@@ -38,6 +38,15 @@ public sealed class ProcessHollowingRuleTests
     }
 
     [Fact]
+    public void IgnoresAnotherBaseWhenTheImageMayBeMoved()
+    {
+        var moved = DetectionTestData.Game() with { ImageBaseAddress = 0x00007FF6_00021000, IsRelocatable = true };
+
+        Assert.Empty(_rule.Evaluate(DetectionTestData.Context(moved)));
+        Assert.Single(_rule.Evaluate(DetectionTestData.Context(moved with { PebImageSize = 0x00220000 })));
+    }
+
+    [Fact]
     public void IgnoresConsistentHeaders()
     {
         Assert.Empty(_rule.Evaluate(DetectionTestData.Context(DetectionTestData.Game())));

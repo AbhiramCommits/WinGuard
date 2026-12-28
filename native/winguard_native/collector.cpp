@@ -19,11 +19,14 @@
 #include <softpub.h>
 #include <wintrust.h>
 #include <wincrypt.h>
+#include <mscat.h>
 #include <winternl.h>
 
 #include <algorithm>
 #include <cstring>
+#include <mutex>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace
@@ -80,94 +83,158 @@ int32_t ClassifyTrustStatus(LONG status)
     }
 }
 
-int32_t VerifySignature(const wchar_t* path)
+struct FileTrust
 {
-    if (path == nullptr || path[0] == L'\0')
-    {
-        return WG_SIG_UNKNOWN;
-    }
+    int32_t status = WG_SIG_UNKNOWN;
+    std::wstring signer;
+};
 
-    WINTRUST_FILE_INFO fileInfo{};
-    fileInfo.cbStruct = sizeof(fileInfo);
-    fileInfo.pcwszFilePath = path;
-
-    WINTRUST_DATA data{};
+// Runs WinVerifyTrust and reads the signer's display name from the result.
+LONG Verify(WINTRUST_DATA& data, std::wstring& signer)
+{
     data.cbStruct = sizeof(data);
     data.dwUIChoice = WTD_UI_NONE;
     data.fdwRevocationChecks = WTD_REVOKE_NONE;
-    data.dwUnionChoice = WTD_CHOICE_FILE;
-    data.pFile = &fileInfo;
     data.dwStateAction = WTD_STATEACTION_VERIFY;
     data.dwProvFlags = WTD_CACHE_ONLY_URL_RETRIEVAL | WTD_SAFER_FLAG;
 
     GUID policy = WINTRUST_ACTION_GENERIC_VERIFY_V2;
     const LONG status = WinVerifyTrust(nullptr, &policy, &data);
 
-    data.dwStateAction = WTD_STATEACTION_CLOSE;
-    WinVerifyTrust(nullptr, &policy, &data);
-
-    return ClassifyTrustStatus(status);
-}
-
-// Retrieves the simple display name of the signer certificate, if any.
-void GetSignerName(const wchar_t* path, wchar_t* out, size_t outChars)
-{
-    out[0] = L'\0';
-
-    HCERTSTORE store = nullptr;
-    HCRYPTMSG msg = nullptr;
-    DWORD encoding = 0, contentType = 0, formatType = 0;
-
-    if (!CryptQueryObject(
-            CERT_QUERY_OBJECT_FILE,
-            path,
-            CERT_QUERY_CONTENT_FLAG_PKCS7_SIGNED_EMBED,
-            CERT_QUERY_FORMAT_FLAG_BINARY,
-            0,
-            &encoding,
-            &contentType,
-            &formatType,
-            &store,
-            &msg,
-            nullptr))
+    if (CRYPT_PROVIDER_DATA* provider = WTHelperProvDataFromStateData(data.hWVTStateData))
     {
-        return;
-    }
-
-    PCMSG_SIGNER_INFO signerInfo = nullptr;
-    DWORD signerInfoSize = 0;
-    if (CryptMsgGetParam(msg, CMSG_SIGNER_INFO_PARAM, 0, nullptr, &signerInfoSize) &&
-        signerInfoSize > 0)
-    {
-        std::vector<BYTE> buffer(signerInfoSize);
-        signerInfo = reinterpret_cast<PCMSG_SIGNER_INFO>(buffer.data());
-
-        if (CryptMsgGetParam(msg, CMSG_SIGNER_INFO_PARAM, 0, signerInfo, &signerInfoSize))
+        CRYPT_PROVIDER_SGNR* signerInfo = WTHelperGetProvSignerFromChain(provider, 0, FALSE, 0);
+        if (signerInfo != nullptr && signerInfo->csCertChain > 0)
         {
-            CERT_INFO certInfo{};
-            certInfo.Issuer = signerInfo->Issuer;
-            certInfo.SerialNumber = signerInfo->SerialNumber;
-
-            PCCERT_CONTEXT cert = CertFindCertificateInStore(
-                store, X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, 0, CERT_FIND_SUBJECT_CERT, &certInfo, nullptr);
-
-            if (cert != nullptr)
-            {
-                CertGetNameStringW(cert, CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, nullptr, out, static_cast<DWORD>(outChars));
-                CertFreeCertificateContext(cert);
-            }
+            wchar_t name[WG_NAME_CHARS]{};
+            CertGetNameStringW(signerInfo->pasCertChain[0].pCert, CERT_NAME_SIMPLE_DISPLAY_TYPE, 0,
+                               nullptr, name, WG_NAME_CHARS);
+            signer = name;
         }
     }
 
-    if (msg != nullptr)
+    data.dwStateAction = WTD_STATEACTION_CLOSE;
+    WinVerifyTrust(nullptr, &policy, &data);
+    return status;
+}
+
+// Most files that belong to Windows carry no signature themselves. Their hash is listed in a
+// signed catalog instead.
+bool VerifyInCatalog(const wchar_t* path, HANDLE file, const wchar_t* algorithm, FileTrust& trust)
+{
+    HCATADMIN admin = nullptr;
+    if (!CryptCATAdminAcquireContext2(&admin, nullptr, algorithm, nullptr, 0))
     {
-        CryptMsgClose(msg);
+        return false;
     }
 
-    if (store != nullptr)
+    bool found = false;
+    BYTE hash[64]{};
+    DWORD hashSize = sizeof(hash);
+    SetFilePointer(file, 0, nullptr, FILE_BEGIN);
+    if (CryptCATAdminCalcHashFromFileHandle2(admin, file, &hashSize, hash, 0))
     {
-        CertCloseStore(store, 0);
+        HCATINFO catalog = CryptCATAdminEnumCatalogFromHash(admin, hash, hashSize, 0, nullptr);
+        CATALOG_INFO info{};
+        info.cbStruct = sizeof(info);
+        if (catalog != nullptr && CryptCATCatalogInfoFromContext(catalog, &info, 0))
+        {
+            std::wstring tag;
+            for (DWORD i = 0; i < hashSize; ++i)
+            {
+                const wchar_t* digits = L"0123456789ABCDEF";
+                tag += digits[hash[i] >> 4];
+                tag += digits[hash[i] & 15];
+            }
+
+            WINTRUST_CATALOG_INFO member{};
+            member.cbStruct = sizeof(member);
+            member.pcwszCatalogFilePath = info.wszCatalogFile;
+            member.pcwszMemberFilePath = path;
+            member.pcwszMemberTag = tag.c_str();
+            member.pbCalculatedFileHash = hash;
+            member.cbCalculatedFileHash = hashSize;
+            member.hCatAdmin = admin;
+
+            WINTRUST_DATA data{};
+            data.dwUnionChoice = WTD_CHOICE_CATALOG;
+            data.pCatalog = &member;
+            trust.status = ClassifyTrustStatus(Verify(data, trust.signer));
+            found = true;
+        }
+
+        if (catalog != nullptr)
+        {
+            CryptCATAdminReleaseCatalogContext(admin, catalog, 0);
+        }
     }
+
+    CryptCATAdminReleaseContext(admin, 0);
+    return found;
+}
+
+// Checking a signature is slow and the same DLLs are loaded everywhere, so results are kept
+// until the file changes. The change time is set by the file system and not by SetFileTime.
+FileTrust VerifySignature(const wchar_t* path)
+{
+    static std::mutex lock;
+    static std::unordered_map<std::wstring, FileTrust> known;
+
+    FileTrust trust;
+    if (path == nullptr || path[0] == L'\0')
+    {
+        return trust;
+    }
+
+    HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                              nullptr, OPEN_EXISTING, 0, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+    {
+        return trust;
+    }
+
+    FILE_BASIC_INFO times{};
+    LARGE_INTEGER size{};
+    std::wstring key;
+    if (GetFileInformationByHandleEx(file, FileBasicInfo, &times, sizeof(times)) && GetFileSizeEx(file, &size))
+    {
+        key = std::wstring(path) + L"|" + std::to_wstring(times.ChangeTime.QuadPart) + L"|" +
+              std::to_wstring(size.QuadPart);
+        std::lock_guard<std::mutex> guard(lock);
+        auto hit = known.find(key);
+        if (hit != known.end())
+        {
+            CloseHandle(file);
+            return hit->second;
+        }
+    }
+
+    WINTRUST_FILE_INFO fileInfo{};
+    fileInfo.cbStruct = sizeof(fileInfo);
+    fileInfo.pcwszFilePath = path;
+    WINTRUST_DATA data{};
+    data.dwUnionChoice = WTD_CHOICE_FILE;
+    data.pFile = &fileInfo;
+    const LONG status = Verify(data, trust.signer);
+    trust.status = ClassifyTrustStatus(status);
+
+    if (status == TRUST_E_NOSIGNATURE && !VerifyInCatalog(path, file, L"SHA256", trust))
+    {
+        VerifyInCatalog(path, file, L"SHA1", trust);
+    }
+
+    CloseHandle(file);
+    if (!key.empty())
+    {
+        std::lock_guard<std::mutex> guard(lock);
+        if (known.size() > 20000)
+        {
+            known.clear();
+        }
+        known[key] = trust;
+    }
+
+    return trust;
 }
 
 // ---- PE parsing -----------------------------------------------------------
@@ -240,7 +307,36 @@ bool IsExecutableProtection(DWORD protect)
 
 WG_API int32_t WG_CALL wg_native_abi_version(void)
 {
-    return 1;
+    return 2;
+}
+
+std::wstring WgDevicePathToDos(const wchar_t* path)
+{
+    static const std::vector<std::pair<std::wstring, std::wstring>> drives = []
+    {
+        std::vector<std::pair<std::wstring, std::wstring>> found;
+        for (wchar_t letter = L'A'; letter <= L'Z'; ++letter)
+        {
+            const std::wstring drive{letter, L':'};
+            wchar_t device[WG_PATH_CHARS]{};
+            if (QueryDosDeviceW(drive.c_str(), device, WG_PATH_CHARS) > 0)
+            {
+                found.emplace_back(std::wstring(device) + L"\\", drive + L"\\");
+            }
+        }
+        return found;
+    }();
+
+    const std::wstring full = path;
+    for (const auto& [device, drive] : drives)
+    {
+        if (_wcsnicmp(full.c_str(), device.c_str(), device.size()) == 0)
+        {
+            return drive + full.substr(device.size());
+        }
+    }
+
+    return full;
 }
 
 WG_API int32_t WG_CALL wg_native_last_error(void)
@@ -363,7 +459,8 @@ WG_API int32_t WG_CALL wg_enumerate_modules(uint32_t pid, WG_ModuleInfo* out, in
         WG_ModuleInfo record{};
         record.base_address = reinterpret_cast<uint64_t>(info.lpBaseOfDll);
         record.size = info.SizeOfImage;
-        record.signature_status = VerifySignature(path);
+        const FileTrust trust = VerifySignature(path);
+        record.signature_status = trust.status;
         record.flags = 1; // loader-mapped modules are always file backed
 
         CopyString(record.path, path);
@@ -371,7 +468,7 @@ WG_API int32_t WG_CALL wg_enumerate_modules(uint32_t pid, WG_ModuleInfo* out, in
         const wchar_t* name = wcsrchr(path, L'\\');
         CopyString(record.module_name, name != nullptr ? name + 1 : path);
 
-        GetSignerName(path, record.signer_name, WG_NAME_CHARS);
+        CopyString(record.signer_name, trust.signer.c_str());
 
         out[written] = record;
         ++written;
@@ -444,26 +541,7 @@ WG_API int32_t WG_CALL wg_enumerate_regions(uint32_t pid, WG_RegionInfo* out, in
             wchar_t mapped[WG_PATH_CHARS]{};
             if (GetMappedFileNameW(process, mbi.BaseAddress, mapped, WG_PATH_CHARS) > 0)
             {
-                // GetMappedFileName returns a device path (\\?\C:\...); normalise it.
-                if (wcsncmp(mapped, L"\\??\\", 4) == 0 || wcsncmp(mapped, L"\\Device\\", 8) == 0)
-                {
-                    wchar_t driveTarget[WG_PATH_CHARS]{};
-                    if (QueryDosDeviceW(mapped + 4, driveTarget, WG_PATH_CHARS) > 0)
-                    {
-                        std::wstring normalised(driveTarget);
-                        normalised += (mapped + 4 + wcslen(driveTarget));
-                        CopyString(record.backing_file, normalised.c_str());
-                    }
-                    else
-                    {
-                        CopyString(record.backing_file, mapped);
-                    }
-                }
-                else
-                {
-                    CopyString(record.backing_file, mapped);
-                }
-
+CopyString(record.backing_file, WgDevicePathToDos(mapped).c_str());
                 record.has_backing_file = 1;
             }
         }
@@ -534,6 +612,67 @@ WG_API int32_t WG_CALL wg_read_text_section(uint32_t pid, uint64_t base, uint8_t
     *written = static_cast<uint32_t>(read);
     SetError(WG_OK);
     return WG_OK;
+}
+
+WG_API int32_t WG_CALL wg_enable_debug_privilege(void)
+{
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token))
+    {
+        return WG_ERR_ACCESS;
+    }
+
+    TOKEN_PRIVILEGES privileges{};
+    privileges.PrivilegeCount = 1;
+    privileges.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+    // AdjustTokenPrivileges succeeds even when the account does not hold the privilege.
+    const bool ok = LookupPrivilegeValueW(nullptr, SE_DEBUG_NAME, &privileges.Privileges[0].Luid) &&
+                    AdjustTokenPrivileges(token, FALSE, &privileges, 0, nullptr, nullptr) &&
+                    GetLastError() == ERROR_SUCCESS;
+    CloseHandle(token);
+    return ok ? WG_OK : WG_ERR_ACCESS;
+}
+
+WG_API int32_t WG_CALL wg_read_memory(uint32_t pid, uint64_t address, uint8_t* out, uint32_t size)
+{
+    HANDLE process = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, pid);
+    if (process == nullptr)
+    {
+        SetError(WG_ERR_ACCESS);
+        return WG_ERR_ACCESS;
+    }
+
+    const bool ok = out != nullptr && ReadRemote(process, address, out, size);
+    CloseHandle(process);
+    SetError(ok ? WG_OK : WG_ERR_ACCESS);
+    return ok ? WG_OK : WG_ERR_ACCESS;
+}
+
+WG_API int32_t WG_CALL wg_verify_file(const wchar_t* path, int32_t* signature_status, wchar_t* signer)
+{
+    if (path == nullptr || signature_status == nullptr || signer == nullptr)
+    {
+        return WG_ERR_FAILURE;
+    }
+
+    const FileTrust trust = VerifySignature(path);
+    *signature_status = trust.status;
+    wcsncpy_s(signer, WG_NAME_CHARS, trust.signer.c_str(), _TRUNCATE);
+    return WG_OK;
+}
+
+WG_API int32_t WG_CALL wg_process_path(uint32_t pid, wchar_t* path)
+{
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (process == nullptr || path == nullptr)
+    {
+        return WG_ERR_ACCESS;
+    }
+
+    DWORD chars = WG_PATH_CHARS;
+    const BOOL ok = QueryFullProcessImageNameW(process, 0, path, &chars);
+    CloseHandle(process);
+    return ok ? WG_OK : WG_ERR_ACCESS;
 }
 
 #endif // _WIN32

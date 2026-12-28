@@ -10,6 +10,7 @@ namespace WinGuard.Eval;
 /// Commands:
 ///   gen-corpus   Regenerate the deterministic synthetic telemetry corpus.
 ///   benchmark    Run the detection benchmark (Step 6) and write results/.
+///   windows      Score recordings made by scripts/record-windows.ps1.
 /// </summary>
 public static class Program
 {
@@ -25,6 +26,8 @@ public static class Program
                     return await GenerateCorpusAsync(args).ConfigureAwait(false);
                 case "benchmark":
                     return await Benchmark.BenchmarkCommand.RunAsync(args).ConfigureAwait(false);
+                case "windows":
+                    return await Benchmark.WindowsRecordings.RunAsync(args).ConfigureAwait(false);
                 case "help":
                 case "--help":
                 case "-h":

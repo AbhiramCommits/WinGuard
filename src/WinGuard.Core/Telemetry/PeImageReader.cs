@@ -7,8 +7,11 @@ namespace WinGuard.Core.Telemetry;
 public sealed record PeSection(string Name, uint VirtualAddress, uint VirtualSize, uint SizeOfRawData, uint PointerToRawData);
 
 /// <summary>The header facts WinGuard needs from a PE image.</summary>
-public sealed record PeImageHeaders(ushort Machine, ulong ImageBase, uint SizeOfImage, IReadOnlyList<PeSection> Sections)
+public sealed record PeImageHeaders(ushort Machine, ulong ImageBase, uint SizeOfImage, IReadOnlyList<PeSection> Sections, ushort DllCharacteristics = 0)
 {
+    /// <summary>Linked with /DYNAMICBASE, so Windows may load it at any address.</summary>
+    public bool IsRelocatable => (DllCharacteristics & 0x40) != 0;
+
     /// <summary>The <c>.text</c> section, if present.</summary>
     public PeSection? TextSection =>
         Sections.FirstOrDefault(s => string.Equals(s.Name, ".text", StringComparison.Ordinal));
@@ -62,7 +65,7 @@ public static class PeImageReader
         var sizeOfOptionalHeader = BinaryPrimitives.ReadUInt16LittleEndian(image[(coff + 16)..]);
 
         var optional = coff + 20;
-        if (optional + 60 > image.Length)
+        if (optional + 72 > image.Length)
         {
             return false;
         }
@@ -107,7 +110,12 @@ public static class PeImageReader
                 BinaryPrimitives.ReadUInt32LittleEndian(raw[20..])));
         }
 
-        headers = new PeImageHeaders(machine, imageBase, sizeOfImage, sections);
+        headers = new PeImageHeaders(
+            machine,
+            imageBase,
+            sizeOfImage,
+            sections,
+            BinaryPrimitives.ReadUInt16LittleEndian(image[(optional + 70)..]));
         return true;
     }
 
@@ -120,7 +128,7 @@ public static class PeImageReader
     /// <see langword="null"/> when the file is not a PE image or has no .text
     /// raw data.
     /// </summary>
-    public static string? HashOnDiskTextSection(string path)
+    public static string? HashOnDiskTextSection(string path, int maxBytes = int.MaxValue)
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {
@@ -145,7 +153,7 @@ public static class PeImageReader
             }
 
             stream.Seek(text.PointerToRawData, SeekOrigin.Begin);
-            var buffer = new byte[text.SizeOfRawData];
+            var buffer = new byte[Math.Min(text.SizeOfRawData, (uint)maxBytes)];
             var readBytes = ReadFully(stream, buffer);
             return Sha256Hex(buffer.AsSpan(0, readBytes));
         }

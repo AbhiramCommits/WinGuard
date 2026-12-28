@@ -9,9 +9,8 @@ var builder = Host.CreateApplicationBuilder(args);
 
 if (OperatingSystem.IsWindows())
 {
-    // Windows Service hosting. Least privilege: the installer registers the
-    // service as LocalService (see packaging/install-service.ps1) — it needs no
-    // administrative rights beyond the process/ETW access the collector requests.
+    // Windows Service hosting. The installer registers it as LocalSystem with only the debug
+    // privilege left, because LocalService cannot open any process but its own.
     builder.Services.AddWindowsService(options => options.ServiceName = "WinGuardAgent");
 }
 
@@ -31,11 +30,11 @@ builder.Services
     .AddOptions<DetectionOptions>()
     .Bind(builder.Configuration.GetSection(DetectionOptions.SectionName));
 
-if (OperatingSystem.IsWindows())
+if (OperatingSystem.IsWindows() && !builder.Configuration.GetValue<bool>("Replay:Enabled"))
 {
     // Real Win32/ETW collector. Only registered on Windows; the type itself
     // throws PlatformNotSupportedException anywhere else.
-    builder.Services.AddSingleton<ITelemetrySource, Win32EtwTelemetrySource>();
+    WindowsTelemetry.Register(builder);
 }
 else
 {
