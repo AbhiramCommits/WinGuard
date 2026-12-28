@@ -10,7 +10,7 @@
     1. Normal use: a build, Python, Node, PowerShell and a browser, with the agent sending to
        the API.
     2. Each test in native/testtarget, three times, each with a fresh agent.
-    3. The agent as a service under LocalService, as the installer sets it up.
+    3. The agent as a service, as the installer sets it up.
 #>
 param(
     [ValidateSet("normal", "tests", "between", "service", "all")]
@@ -178,7 +178,7 @@ $settings | ConvertTo-Json -Depth 9 | Set-Content "$service\appsettings.json"
 $total = @(Get-Process).Count
 try {
     & packaging/install-service.ps1 -InstallPath $service | Out-Host
-    Start-Sleep 45
+    Start-Sleep 50
     $summary.serviceStatus = "$((Get-Service WinGuardAgent).Status)"
     $summary.serviceProcesses = $total
     # Uninstalling deletes the folder the recording is in.

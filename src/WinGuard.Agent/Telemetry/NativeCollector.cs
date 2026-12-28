@@ -100,6 +100,9 @@ internal static class NativeCollector
     internal static extern int wg_native_last_error();
 
     [DllImport(LibraryName, CallingConvention = CallingConvention.StdCall, ExactSpelling = true)]
+    internal static extern int wg_enable_debug_privilege();
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.StdCall, ExactSpelling = true)]
     internal static extern int wg_enumerate_processes(
         [Out] ProcessInfo[] buffer, int capacity, out int count);
 

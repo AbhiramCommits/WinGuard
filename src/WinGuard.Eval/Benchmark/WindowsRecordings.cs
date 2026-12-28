@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -93,7 +94,7 @@ public static class WindowsRecordings
             };
         }
 
-        var normal = TelemetryJsonl.ReadLines(Path.Combine(data, "normal.jsonl")).ToList();
+        var normal = ReadNormal(data);
         var rulesPerProcess = normal.Select(s => (s.ProcessName, Rules: RulesFor([s]))).ToList();
         var perRule = new JsonObject();
         foreach (var rule in RuleIds.All)
@@ -134,7 +135,7 @@ public static class WindowsRecordings
         string Find(string name) => Directory.GetFiles(recordings, name, SearchOption.AllDirectories).Single();
 
         var normal = TelemetryJsonl.ReadLines(Find("normal.jsonl")).ToList();
-        await WriteAsync(Path.Combine(data, "normal.jsonl"), LatestPerProcess(normal)).ConfigureAwait(false);
+        await WriteAsync(Path.Combine(data, "normal.jsonl.gz"), LatestPerProcess(normal)).ConfigureAwait(false);
 
         foreach (var name in Expected.Keys)
         {
@@ -159,7 +160,21 @@ public static class WindowsRecordings
     private static Task SaveAsync(string path, JsonObject value)
         => File.WriteAllTextAsync(path, value.ToJsonString(WinGuardJson.Indented) + "\n");
 
-    private static Task WriteAsync(string path, IEnumerable<ProcessSnapshot> snapshots)
+    /// <summary>The processes of a normal session. The file is compressed because it is large.</summary>
+    public static List<ProcessSnapshot> ReadNormal(string data)
+    {
+        using var file = File.OpenRead(Path.Combine(data, "normal.jsonl.gz"));
+        using var reader = new StreamReader(new GZipStream(file, CompressionMode.Decompress));
+        var snapshots = new List<ProcessSnapshot>();
+        while (reader.ReadLine() is { } line)
+        {
+            snapshots.Add(TelemetryJsonl.Deserialize(line));
+        }
+
+        return snapshots;
+    }
+
+    private static async Task WriteAsync(string path, IEnumerable<ProcessSnapshot> snapshots)
     {
         var text = new StringBuilder();
         foreach (var snapshot in snapshots)
@@ -167,6 +182,10 @@ public static class WindowsRecordings
             text.Append(CultureInfo.InvariantCulture, $"{TelemetryJsonl.Serialize(snapshot)}\n");
         }
 
-        return File.WriteAllTextAsync(path, text.ToString());
+        await using var file = File.Create(path);
+        await using Stream target = path.EndsWith(".gz", StringComparison.Ordinal)
+            ? new GZipStream(file, CompressionLevel.SmallestSize)
+            : file;
+        await target.WriteAsync(Encoding.UTF8.GetBytes(text.ToString())).ConfigureAwait(false);
     }
 }

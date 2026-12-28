@@ -33,7 +33,7 @@ namespace WinGuard.Agent.Telemetry;
 public sealed class Win32EtwTelemetrySource : ITelemetrySource, IDisposable
 {
     private static readonly TimeSpan LoadSettleTime = TimeSpan.FromMilliseconds(500);
-    private static readonly TimeSpan LoadSnapshotInterval = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan LoadSnapshotInterval = TimeSpan.FromSeconds(1);
 
     private readonly Win32TelemetryOptions _options;
     private readonly ILogger<Win32EtwTelemetrySource> _logger;
@@ -70,6 +70,11 @@ public sealed class Win32EtwTelemetrySource : ITelemetrySource, IDisposable
         {
             throw new InvalidOperationException(
                 $"winguard_native.dll reports ABI version {abi}; the agent expects {CoreInfo.NativeAbiVersion}.");
+        }
+
+        if (NativeCollector.wg_enable_debug_privilege() != NativeCollector.Ok)
+        {
+            _logger.LogWarning("The debug privilege is missing: processes of other accounts cannot be inspected.");
         }
 
         if (_options.EnableEtw)

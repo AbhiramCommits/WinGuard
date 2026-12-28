@@ -614,6 +614,25 @@ WG_API int32_t WG_CALL wg_read_text_section(uint32_t pid, uint64_t base, uint8_t
     return WG_OK;
 }
 
+WG_API int32_t WG_CALL wg_enable_debug_privilege(void)
+{
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token))
+    {
+        return WG_ERR_ACCESS;
+    }
+
+    TOKEN_PRIVILEGES privileges{};
+    privileges.PrivilegeCount = 1;
+    privileges.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+    // AdjustTokenPrivileges succeeds even when the account does not hold the privilege.
+    const bool ok = LookupPrivilegeValueW(nullptr, SE_DEBUG_NAME, &privileges.Privileges[0].Luid) &&
+                    AdjustTokenPrivileges(token, FALSE, &privileges, 0, nullptr, nullptr) &&
+                    GetLastError() == ERROR_SUCCESS;
+    CloseHandle(token);
+    return ok ? WG_OK : WG_ERR_ACCESS;
+}
+
 WG_API int32_t WG_CALL wg_read_memory(uint32_t pid, uint64_t address, uint8_t* out, uint32_t size)
 {
     HANDLE process = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, pid);

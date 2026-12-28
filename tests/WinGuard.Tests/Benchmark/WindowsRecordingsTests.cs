@@ -29,7 +29,7 @@ public sealed class WindowsRecordingsTests
     [Fact]
     public void NormalWindowsProcessesAreNotCalledHollowed()
     {
-        var normal = TelemetryJsonl.ReadLines(Path.Combine(Data, "normal.jsonl")).ToList();
+        var normal = WindowsRecordings.ReadNormal(Data);
 
         Assert.True(normal.Count > 100);
         Assert.DoesNotContain("R006", WindowsRecordings.RulesFor(normal));

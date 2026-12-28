@@ -114,6 +114,9 @@ WG_API int32_t WG_CALL wg_read_text_section(
     uint32_t  capacity,
     uint32_t* written);
 
+// Turns on SeDebugPrivilege, which is needed to open the processes of other accounts.
+WG_API int32_t WG_CALL wg_enable_debug_privilege(void);
+
 // Copies `size` bytes at `address` in `pid`.
 WG_API int32_t WG_CALL wg_read_memory(
     uint32_t  pid,

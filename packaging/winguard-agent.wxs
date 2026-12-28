@@ -68,7 +68,7 @@
                         Type="ownProcess"
                         Start="auto"
                         ErrorControl="normal"
-                        Account="LocalService"
+                        Account="LocalSystem"
                         Vital="yes" />
 
         <!-- Stop on upgrade/uninstall instead of orphaning a running service. -->
