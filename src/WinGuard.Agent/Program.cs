@@ -1,4 +1,3 @@
-using System.Runtime.Versioning;
 using Microsoft.Extensions.Options;
 using WinGuard.Agent;
 using WinGuard.Agent.Api;
@@ -36,18 +35,7 @@ if (OperatingSystem.IsWindows())
 {
     // Real Win32/ETW collector. Only registered on Windows; the type itself
     // throws PlatformNotSupportedException anywhere else.
-    builder.Services.AddSingleton<Win32EtwTelemetrySource>();
-    var capture = builder.Configuration.GetSection(CaptureOptions.SectionName).Get<CaptureOptions>();
-    if (string.IsNullOrEmpty(capture?.Path))
-    {
-        builder.Services.AddSingleton<ITelemetrySource>(CollectorOf);
-    }
-    else
-    {
-        [SupportedOSPlatform("windows")]
-        CapturingTelemetrySource Recorded(IServiceProvider sp) => new(CollectorOf(sp), capture);
-        builder.Services.AddSingleton<ITelemetrySource>(Recorded);
-    }
+    WindowsTelemetry.Register(builder);
 }
 else
 {
@@ -91,7 +79,3 @@ builder.Services.AddHostedService<TelemetryWorker>();
 
 var host = builder.Build();
 host.Run();
-
-[SupportedOSPlatform("windows")]
-static Win32EtwTelemetrySource CollectorOf(IServiceProvider services)
-    => services.GetRequiredService<Win32EtwTelemetrySource>();
