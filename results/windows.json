@@ -1,0 +1,127 @@
+{
+  "tests": {
+    "clean": {
+      "runs": 3,
+      "processSeen": 3,
+      "exactlyTheExpectedRules": 3,
+      "expected": "",
+      "fired": ""
+    },
+    "load-near": {
+      "runs": 3,
+      "processSeen": 3,
+      "exactlyTheExpectedRules": 3,
+      "expected": "R001",
+      "fired": "R001"
+    },
+    "load-far": {
+      "runs": 3,
+      "processSeen": 3,
+      "exactlyTheExpectedRules": 3,
+      "expected": "R001 R002",
+      "fired": "R001 R002"
+    },
+    "inject": {
+      "runs": 3,
+      "processSeen": 3,
+      "exactlyTheExpectedRules": 3,
+      "expected": "R001 R002",
+      "fired": "R001 R002"
+    },
+    "patch": {
+      "runs": 3,
+      "processSeen": 3,
+      "exactlyTheExpectedRules": 3,
+      "expected": "R004",
+      "fired": "R004"
+    },
+    "header": {
+      "runs": 3,
+      "processSeen": 3,
+      "exactlyTheExpectedRules": 3,
+      "expected": "R006",
+      "fired": "R006"
+    },
+    "private": {
+      "runs": 3,
+      "processSeen": 3,
+      "exactlyTheExpectedRules": 3,
+      "expected": "R003",
+      "fired": "R003"
+    },
+    "rwx": {
+      "runs": 3,
+      "processSeen": 3,
+      "exactlyTheExpectedRules": 3,
+      "expected": "R003 R005",
+      "fired": "R003 R005"
+    },
+    "short": {
+      "runs": 3,
+      "processSeen": 3,
+      "exactlyTheExpectedRules": 3,
+      "expected": "",
+      "fired": ""
+    },
+    "brief": {
+      "runs": 3,
+      "processSeen": 3,
+      "exactlyTheExpectedRules": 3,
+      "expected": "R001 R002",
+      "fired": "R001 R002"
+    }
+  },
+  "normalUse": {
+    "processes": 148,
+    "processesFlagged": 30,
+    "byRule": {
+      "R001": {
+        "processes": 0,
+        "names": ""
+      },
+      "R002": {
+        "processes": 6,
+        "names": "conhost.exe OpenConsole.exe RuntimeBroker.exe VBCSCompiler.exe vctip.exe WindowsTerminal.exe"
+      },
+      "R003": {
+        "processes": 28,
+        "names": "dwm.exe explorer.exe MSBuild.exe msedge.exe node.exe pwsh.exe Runner.Listener.exe Runner.Worker.exe RuntimeBroker.exe SearchHost.exe ServiceFabricLocalClusterManager.exe ShellHost.exe SMSvcHost.exe StartMenuExperienceHost.exe VBCSCompiler.exe vctip.exe WaAppAgent.exe WindowsAzureGuestAgent.exe WindowsTerminal.exe WinGuard.Agent.exe WinGuard.Api.exe"
+      },
+      "R004": {
+        "processes": 12,
+        "names": "msedge.exe ServiceFabricLocalClusterManager.exe SMSvcHost.exe vctip.exe WaAppAgent.exe WindowsAzureGuestAgent.exe"
+      },
+      "R005": {
+        "processes": 0,
+        "names": ""
+      },
+      "R006": {
+        "processes": 0,
+        "names": ""
+      }
+    },
+    "modules": 7668,
+    "modulesNotSigned": 100
+  },
+  "normalRun": {
+    "os": "Microsoft Windows Server 2025 Datacenter",
+    "build": "10.0.26100.0",
+    "logicalCpus": 4,
+    "processes": 161,
+    "seconds": 122.3,
+    "agentCpuSeconds": 40.8,
+    "agentPeakMemoryMb": 196.1,
+    "agentDetections": 509,
+    "apiHostStatus": "Online",
+    "apiDetectionsShown": 509,
+    "apiRequestsAccepted": 60,
+    "apiRequestsTooLarge": 0,
+    "snapshots": 603
+  },
+  "serviceRun": {
+    "serviceStatus": "Running",
+    "serviceProcesses": 145,
+    "processesSeen": 128,
+    "names": "AzureArcSysTray.exe MSBuild.exe OpenConsole.exe Runner.Listener.exe Runner.Worker.exe RuntimeBroker.exe SMSvcHost.exe SearchHost.exe ServiceFabricLocalClusterManager.exe ShellHost.exe StartMenuExperienceHost.exe SystemPropertiesPerformance.exe TiWorker.exe TrustedInstaller.exe UserOOBEBroker.exe VBCSCompiler.exe WUDFHost.exe WaAppAgent.exe WaSecAgentProv.exe WinGuard.Agent.exe WindowsAzureGuestAgent.exe WindowsTerminal.exe WmiPrvSE.exe conhost.exe ctfmon.exe dwm.exe explorer.exe fontdrvhost.exe hosted-compute-agent lsass.exe mqsvc.exe msdtc.exe msiexec.exe provjobd.exe3536253228 pwsh.exe sihost.exe spoolsv.exe sqlwriter.exe sshd.exe svchost.exe taskhostw.exe vctip.exe vmcompute.exe vmms.exe winlogon.exe wslservice.exe"
+  }
+}

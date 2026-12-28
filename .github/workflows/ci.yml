@@ -51,6 +51,11 @@ jobs:
       - name: Run the detection benchmark
         run: dotnet run --no-build --configuration Release --project src/WinGuard.Eval -- benchmark --test-count 130
 
+      - name: Agent and API end to end, on the replayed corpus
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/run-e2e.ps1
+
       - name: Upload test coverage
         if: always()
         uses: actions/upload-artifact@v4

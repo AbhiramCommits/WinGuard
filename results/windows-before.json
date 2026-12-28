@@ -1,0 +1,127 @@
+{
+  "tests": {
+    "clean": {
+      "runs": 3,
+      "processSeen": 3,
+      "exactlyTheExpectedRules": 0,
+      "expected": "",
+      "fired": "R006"
+    },
+    "load-near": {
+      "runs": 3,
+      "processSeen": 3,
+      "exactlyTheExpectedRules": 0,
+      "expected": "R001",
+      "fired": "R001 R006"
+    },
+    "load-far": {
+      "runs": 3,
+      "processSeen": 3,
+      "exactlyTheExpectedRules": 0,
+      "expected": "R001 R002",
+      "fired": "R001 R002 R006"
+    },
+    "inject": {
+      "runs": 3,
+      "processSeen": 3,
+      "exactlyTheExpectedRules": 0,
+      "expected": "R001 R002",
+      "fired": "R001 R002 R006"
+    },
+    "patch": {
+      "runs": 3,
+      "processSeen": 3,
+      "exactlyTheExpectedRules": 0,
+      "expected": "R004",
+      "fired": "R004 R006"
+    },
+    "header": {
+      "runs": 3,
+      "processSeen": 3,
+      "exactlyTheExpectedRules": 3,
+      "expected": "R006",
+      "fired": "R006"
+    },
+    "private": {
+      "runs": 3,
+      "processSeen": 3,
+      "exactlyTheExpectedRules": 0,
+      "expected": "R003",
+      "fired": "R003 R006"
+    },
+    "rwx": {
+      "runs": 3,
+      "processSeen": 3,
+      "exactlyTheExpectedRules": 0,
+      "expected": "R003 R005",
+      "fired": "R003 R005 R006"
+    },
+    "short": {
+      "runs": 3,
+      "processSeen": 0,
+      "exactlyTheExpectedRules": 0,
+      "expected": "",
+      "fired": ""
+    },
+    "brief": {
+      "runs": 3,
+      "processSeen": 0,
+      "exactlyTheExpectedRules": 0,
+      "expected": "R001 R002",
+      "fired": ""
+    }
+  },
+  "normalUse": {
+    "processes": 159,
+    "processesFlagged": 159,
+    "byRule": {
+      "R001": {
+        "processes": 0,
+        "names": ""
+      },
+      "R002": {
+        "processes": 32,
+        "names": "AzureArcSysTray.exe conhost.exe explorer.exe MoUsoCoreWorker.exe OpenConsole.exe pwsh.exe RuntimeBroker.exe SearchHost.exe ServiceFabricLocalClusterManager.exe ShellHost.exe SMSvcHost.exe StartMenuExperienceHost.exe svchost.exe VBCSCompiler.exe vctip.exe vmms.exe WaAppAgent.exe WindowsAzureGuestAgent.exe WindowsTerminal.exe WMIADAP.exe wslservice.exe"
+      },
+      "R003": {
+        "processes": 28,
+        "names": "dwm.exe explorer.exe firefox.exe MSBuild.exe msedge.exe node.exe pwsh.exe Runner.Listener.exe Runner.Worker.exe RuntimeBroker.exe SearchHost.exe ServiceFabricLocalClusterManager.exe ShellHost.exe SMSvcHost.exe StartMenuExperienceHost.exe VBCSCompiler.exe vctip.exe WaAppAgent.exe WindowsAzureGuestAgent.exe WindowsTerminal.exe WinGuard.Agent.exe WinGuard.Api.exe"
+      },
+      "R004": {
+        "processes": 24,
+        "names": "firefox.exe MSBuild.exe msedge.exe node.exe pwsh.exe Runner.Listener.exe Runner.Worker.exe ServiceFabricLocalClusterManager.exe SMSvcHost.exe VBCSCompiler.exe vctip.exe vmms.exe WaAppAgent.exe WindowsAzureGuestAgent.exe WinGuard.Agent.exe WinGuard.Api.exe"
+      },
+      "R005": {
+        "processes": 0,
+        "names": ""
+      },
+      "R006": {
+        "processes": 159,
+        "names": "AzureArcSysTray.exe conhost.exe crashhelper.exe ctfmon.exe default-browser-agent.exe dllhost.exe dockerd.exe dwm.exe explorer.exe firefox.exe fontdrvhost.exe game.exe hosted-compute-agent lsass.exe MoUsoCoreWorker.exe mqsvc.exe MSBuild.exe msdtc.exe msedge.exe msiexec.exe node.exe notepad.exe ntmarta.dll OpenConsole.exe provjobd.exe556901425 pwsh.exe python.exe Runner.Listener.exe Runner.Worker.exe RuntimeBroker.exe SearchHost.exe ServiceFabricLocalClusterManager.exe ShellHost.exe sihost.exe smartscreen.exe SMSvcHost.exe spoolsv.exe sqlwriter.exe sshd.exe StartMenuExperienceHost.exe svchost.exe SystemPropertiesPerformance.exe taskhostw.exe updater.exe UserOOBEBroker.exe VBCSCompiler.exe vctip.exe vmcompute.exe vmms.exe WaAppAgent.exe WaSecAgentProv.exe WindowsAzureGuestAgent.exe WindowsTerminal.exe WinGuard.Agent.exe WinGuard.Api.exe winlogon.exe WMIADAP.exe WmiPrvSE.exe wslservice.exe WUDFHost.exe"
+      }
+    },
+    "modules": 8122,
+    "modulesNotSigned": 1407
+  },
+  "normalRun": {
+    "os": "Microsoft Windows Server 2025 Datacenter",
+    "build": "10.0.26100.0",
+    "logicalCpus": 4,
+    "processes": 172,
+    "seconds": 153.9,
+    "agentCpuSeconds": 115.3,
+    "agentPeakMemoryMb": 1270.1,
+    "agentDetections": 1125,
+    "apiHostStatus": "Online",
+    "apiDetectionsShown": 28,
+    "apiRequestsAccepted": 50,
+    "apiRequestsTooLarge": 42,
+    "snapshots": 306
+  },
+  "serviceRun": {
+    "serviceStatus": "Running",
+    "serviceProcesses": 143,
+    "processesSeen": 1,
+    "names": "WinGuard.Agent.exe"
+  }
+}

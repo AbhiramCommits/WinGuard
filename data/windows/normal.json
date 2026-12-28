@@ -1,0 +1,15 @@
+{
+  "os": "Microsoft Windows Server 2025 Datacenter",
+  "build": "10.0.26100.0",
+  "logicalCpus": 4,
+  "processes": 161,
+  "seconds": 122.3,
+  "agentCpuSeconds": 40.8,
+  "agentPeakMemoryMb": 196.1,
+  "agentDetections": 509,
+  "apiHostStatus": "Online",
+  "apiDetectionsShown": 509,
+  "apiRequestsAccepted": 60,
+  "apiRequestsTooLarge": 0,
+  "snapshots": 603
+}
