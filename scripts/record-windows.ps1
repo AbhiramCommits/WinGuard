@@ -105,8 +105,9 @@ while (-not $agent.HasExited -and $clock.Elapsed.TotalSeconds -lt $NormalSeconds
 if (-not $agent.HasExited) { $agent.Kill(); Write-Warning "the agent did not stop in time" }
 $agent.WaitForExit()
 $elapsed = $clock.Elapsed.TotalSeconds
-$recent = @(Invoke-RestMethod "$url/api/v1/detections/recent?limit=1000")
-$hosts = @(Invoke-RestMethod "$url/api/v1/hosts")
+$recent = Invoke-RestMethod "$url/api/v1/detections/recent?limit=1000"
+$hosts = Invoke-RestMethod "$url/api/v1/hosts"
+$agentLog = Get-Content "$Out/normal.log"
 $summary = [ordered]@{
     os = (Get-CimInstance Win32_OperatingSystem).Caption
     build = [Environment]::OSVersion.Version.ToString()
@@ -115,9 +116,11 @@ $summary = [ordered]@{
     seconds = [Math]::Round($elapsed, 1)
     agentCpuSeconds = [Math]::Round($agent.TotalProcessorTime.TotalSeconds, 1)
     agentPeakMemoryMb = [Math]::Round($peak / 1MB, 1)
-    apiHosts = $hosts.Count
-    apiHostStatus = "$($hosts[0].status)"
-    apiDetectionsShown = $recent.Count
+    agentDetections = [int]([regex]::Match("$agentLog", "and (\d+) detections").Groups[1].Value)
+    apiHostStatus = "$(@($hosts | ForEach-Object { $_ })[0].status)"
+    apiDetectionsShown = @($recent | ForEach-Object { $_ }).Count   # the API returns at most 1000
+    apiRequestsAccepted = @($agentLog -match " - 202").Count
+    apiRequestsTooLarge = @($agentLog -match "with 413").Count
 }
 $use | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
 Stop-Process -Id $api.Id -Force
