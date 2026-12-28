@@ -115,6 +115,16 @@ internal static class NativeCollector
     internal static extern int wg_read_text_section(
         uint pid, ulong imageBase, [Out] byte[] buffer, uint capacity, out uint written);
 
+    [DllImport(LibraryName, CallingConvention = CallingConvention.StdCall, ExactSpelling = true)]
+    internal static extern int wg_read_memory(uint pid, ulong address, [Out] byte[] buffer, uint size);
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode, ExactSpelling = true)]
+    internal static extern int wg_verify_file(
+        [MarshalAs(UnmanagedType.LPWStr)] string path, out int signatureStatus, [Out] char[] signer);
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode, ExactSpelling = true)]
+    internal static extern int wg_process_path(uint pid, [Out] char[] path);
+
     [DllImport(LibraryName, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode, ExactSpelling = true)]
     internal static extern int wg_etw_start(
         [MarshalAs(UnmanagedType.LPWStr)] string sessionName,
@@ -208,17 +218,35 @@ internal static class NativeCollector
         }
     }
 
-    internal static byte[] ReadTextSection(int pid, ulong imageBase, int maxBytes)
+    /// <summary>Reads the mapped .text section into <paramref name="buffer"/> and returns the length.</summary>
+    internal static int ReadTextSection(int pid, ulong imageBase, byte[] buffer)
+        => wg_read_text_section((uint)pid, imageBase, buffer, (uint)buffer.Length, out var written) == Ok
+            ? (int)written
+            : 0;
+
+    internal static byte[] ReadMemory(int pid, ulong address, int size)
     {
-        var buffer = new byte[maxBytes];
-        var rc = wg_read_text_section((uint)pid, imageBase, buffer, (uint)maxBytes, out var written);
+        var buffer = new byte[size];
+        return wg_read_memory((uint)pid, address, buffer, (uint)size) == Ok ? buffer : [];
+    }
 
-        if (rc != Ok)
-        {
-            return [];
-        }
+    internal static (int Status, string Signer) VerifyFile(string path)
+    {
+        var signer = new char[NameChars];
+        return wg_verify_file(path, out var status, signer) == Ok ? (status, Text(signer)) : (0, string.Empty);
+    }
 
-        return buffer[..(int)written];
+    /// <summary>Full image path of a running process, or null when it is gone or closed to us.</summary>
+    internal static string? ProcessPath(uint pid)
+    {
+        var path = new char[PathChars];
+        return wg_process_path(pid, path) == Ok ? Text(path) : null;
+    }
+
+    private static string Text(char[] buffer)
+    {
+        var end = Array.IndexOf(buffer, '\0');
+        return new string(buffer, 0, end < 0 ? buffer.Length : end);
     }
 
     private static Exception NativeFailure(string operation, int rc)

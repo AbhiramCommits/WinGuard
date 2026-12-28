@@ -114,6 +114,28 @@ WG_API int32_t WG_CALL wg_read_text_section(
     uint32_t  capacity,
     uint32_t* written);
 
+// Copies `size` bytes at `address` in `pid`.
+WG_API int32_t WG_CALL wg_read_memory(
+    uint32_t  pid,
+    uint64_t  address,
+    uint8_t*  out,
+    uint32_t  size);
+
+// Signature status and signer of a file on disk. `signer` holds WG_NAME_CHARS characters.
+WG_API int32_t WG_CALL wg_verify_file(
+    const wchar_t* path,
+    int32_t*       signature_status,
+    wchar_t*       signer);
+
+// Full image path of a running process. `path` holds WG_PATH_CHARS characters.
+WG_API int32_t WG_CALL wg_process_path(uint32_t pid, wchar_t* path);
+
+// Turns \Device\HarddiskVolume3\x into C:\x. Returns the input when no drive matches.
+#ifdef __cplusplus
+#include <string>
+std::wstring WgDevicePathToDos(const wchar_t* path);
+#endif
+
 // ---- ETW consumer (Microsoft-Windows-Kernel-Process image loads) -----------
 
 WG_API int32_t WG_CALL wg_etw_start(

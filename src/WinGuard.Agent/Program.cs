@@ -31,7 +31,7 @@ builder.Services
     .AddOptions<DetectionOptions>()
     .Bind(builder.Configuration.GetSection(DetectionOptions.SectionName));
 
-if (OperatingSystem.IsWindows())
+if (OperatingSystem.IsWindows() && !builder.Configuration.GetValue<bool>("Replay:Enabled"))
 {
     // Real Win32/ETW collector. Only registered on Windows; the type itself
     // throws PlatformNotSupportedException anywhere else.

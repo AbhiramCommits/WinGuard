@@ -6,6 +6,7 @@ using System.Runtime.Versioning;
 using Microsoft.Extensions.Options;
 using Microsoft.Win32;
 using WinGuard.Core;
+using WinGuard.Core.Detection;
 using WinGuard.Core.Models;
 using WinGuard.Core.Telemetry;
 
@@ -31,16 +32,25 @@ namespace WinGuard.Agent.Telemetry;
 [SupportedOSPlatform("windows")]
 public sealed class Win32EtwTelemetrySource : ITelemetrySource, IDisposable
 {
+    private static readonly TimeSpan LoadSettleTime = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan LoadSnapshotInterval = TimeSpan.FromSeconds(5);
+
     private readonly Win32TelemetryOptions _options;
     private readonly ILogger<Win32EtwTelemetrySource> _logger;
     private readonly ConcurrentQueue<NativeCollector.ImageLoadEvent> _imageLoads = new();
     private readonly NativeCollector.ImageLoadCallback _imageLoadCallback;
     private readonly EtwSessionHandle? _etwSession;
+    private readonly HashSet<string> _protectedNames;
+    private readonly ConcurrentDictionary<string, string?> _diskHashes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<uint, PendingLoads> _pending = [];
+    private readonly Dictionary<uint, DateTimeOffset> _lastLoadSnapshot = [];
+    private readonly byte[] _textBuffer;
     private HostInfo? _host;
     private bool _disposed;
 
     public Win32EtwTelemetrySource(
         IOptions<Win32TelemetryOptions> options,
+        IOptions<DetectionOptions> detection,
         ILogger<Win32EtwTelemetrySource> logger)
     {
         if (!OperatingSystem.IsWindows())
@@ -52,6 +62,8 @@ public sealed class Win32EtwTelemetrySource : ITelemetrySource, IDisposable
         _options = options.Value;
         _logger = logger;
         _imageLoadCallback = OnImageLoad;
+        _protectedNames = new HashSet<string>(detection.Value.ProtectedProcessNames, StringComparer.OrdinalIgnoreCase);
+        _textBuffer = new byte[_options.MaxTextSectionBytes];
 
         var abi = NativeCollector.wg_native_abi_version();
         if (abi != CoreInfo.NativeAbiVersion)
@@ -102,47 +114,135 @@ public sealed class Win32EtwTelemetrySource : ITelemetrySource, IDisposable
 
         while (!ct.IsCancellationRequested)
         {
-            var seen = new HashSet<int>();
+            var nextSweep = DateTimeOffset.UtcNow + _options.PollInterval;
 
             foreach (var process in TryEnumerateProcesses())
             {
+                ct.ThrowIfCancellationRequested();
                 if (!ShouldCollect(process.ProcessName))
                 {
                     continue;
                 }
 
-                var snapshot = CollectSnapshot(hostId, process);
-                if (snapshot is not null)
+                if (CollectSnapshot(hostId, process) is { } snapshot)
                 {
-                    seen.Add((int)process.Pid);
                     yield return snapshot;
+                }
+
+                foreach (var loaded in SnapshotsForImageLoads(hostId))
+                {
+                    yield return loaded;
                 }
             }
 
-            // Drain image-load events raised since the last sweep (event-driven
-            // enrichment: catches modules loaded and unloaded between sweeps).
-            while (_imageLoads.TryDequeue(out var imageLoad))
+            while (DateTimeOffset.UtcNow < nextSweep)
             {
-                if (imageLoad.Pid == 0 || !seen.Add((int)imageLoad.Pid))
+                foreach (var loaded in SnapshotsForImageLoads(hostId))
                 {
-                    continue;
+                    yield return loaded;
                 }
 
-                var process = new NativeCollector.ProcessInfo
-                {
-                    Pid = imageLoad.Pid,
-                    ImagePath = imageLoad.ImagePath,
-                    ProcessName = Path.GetFileName(imageLoad.ImagePath),
-                };
+                await Task.Delay(LoadSettleTime / 2, ct).ConfigureAwait(false);
+            }
+        }
+    }
 
-                var snapshot = CollectSnapshot(hostId, process);
-                if (snapshot is not null)
-                {
-                    yield return snapshot;
-                }
+    /// <summary>
+    /// Snapshots of processes that loaded something since they were last looked at. Loads are
+    /// gathered for a moment first, because a starting process loads dozens of DLLs at once.
+    /// </summary>
+    private IEnumerable<ProcessSnapshot> SnapshotsForImageLoads(string hostId)
+    {
+        while (_imageLoads.TryDequeue(out var load))
+        {
+            if (!_pending.TryGetValue(load.Pid, out var loads))
+            {
+                _pending[load.Pid] = loads = new PendingLoads(DateTimeOffset.UtcNow);
             }
 
-            await Task.Delay(_options.PollInterval, ct).ConfigureAwait(false);
+            loads.Images.Add(load);
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        foreach (var pid in _pending.Keys.ToList())
+        {
+            var loads = _pending[pid];
+            if (now - loads.Since < LoadSettleTime
+                || (_lastLoadSnapshot.TryGetValue(pid, out var last) && now - last < LoadSnapshotInterval))
+            {
+                continue;
+            }
+
+            _pending.Remove(pid);
+
+            var path = NativeCollector.ProcessPath(pid);
+            var name = Path.GetFileName(path);
+            if (string.IsNullOrEmpty(name) || !ShouldCollect(name))
+            {
+                continue;
+            }
+
+            _lastLoadSnapshot[pid] = now;
+            var process = new NativeCollector.ProcessInfo { Pid = pid, ImagePath = path!, ProcessName = name };
+            if (CollectSnapshot(hostId, process) is { } snapshot)
+            {
+                yield return WithUnloadedModules(snapshot, loads.Images);
+            }
+        }
+
+        foreach (var old in _lastLoadSnapshot.Where(e => now - e.Value > LoadSnapshotInterval).Select(e => e.Key).ToList())
+        {
+            _lastLoadSnapshot.Remove(old);
+        }
+    }
+
+    /// <summary>Adds the images that ETW reported but that are no longer in the module list.</summary>
+    private static ProcessSnapshot WithUnloadedModules(
+        ProcessSnapshot snapshot, IEnumerable<NativeCollector.ImageLoadEvent> loads)
+    {
+        var present = snapshot.Modules.Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var gone = new List<ModuleRecord>();
+        foreach (var load in loads)
+        {
+            var name = Path.GetFileName(load.ImagePath);
+            if (string.IsNullOrEmpty(name) || !present.Add(name))
+            {
+                continue;
+            }
+
+            var (status, signer) = NativeCollector.VerifyFile(load.ImagePath);
+            gone.Add(new ModuleRecord
+            {
+                Path = load.ImagePath,
+                Name = name,
+                BaseAddress = load.ImageBase,
+                Size = (long)load.ImageSize,
+                SignatureStatus = (SignatureStatus)status,
+                SignerName = signer,
+                IsBackedByFile = true,
+                MemoryProtection = "UNLOADED",
+            });
+        }
+
+        return gone.Count == 0 ? snapshot : snapshot with { Modules = [.. snapshot.Modules, .. gone] };
+    }
+
+    /// <summary>Hash of the .text section on disk, kept until the file changes.</summary>
+    private string? DiskHash(string path)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            var key = $"{path}|{file.LastWriteTimeUtc.Ticks}|{file.Length}";
+            return _diskHashes.GetOrAdd(key, _ => PeImageReader.HashOnDiskTextSection(path, _textBuffer.Length));
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 
@@ -159,6 +259,9 @@ public sealed class Win32EtwTelemetrySource : ITelemetrySource, IDisposable
 
             var records = new List<ModuleRecord>(modules.Length);
             var hashed = 0;
+            var maxHashed = _protectedNames.Contains(process.ProcessName ?? string.Empty)
+                ? int.MaxValue
+                : _options.MaxHashedModulesPerProcess;
             ulong imageBase = 0;
             ulong pebSize = 0;
 
@@ -169,13 +272,13 @@ public sealed class Win32EtwTelemetrySource : ITelemetrySource, IDisposable
                 string? onDiskHash = null;
                 string? inMemoryHash = null;
 
-                if (hashed < _options.MaxHashedModulesPerProcess && !string.IsNullOrEmpty(module.Path))
+                if (hashed < maxHashed && !string.IsNullOrEmpty(module.Path))
                 {
-                    onDiskHash = PeImageReader.HashOnDiskTextSection(module.Path);
-                    var textBytes = NativeCollector.ReadTextSection(pid, module.BaseAddress, _options.MaxTextSectionBytes);
-                    if (textBytes.Length > 0)
+                    onDiskHash = DiskHash(module.Path);
+                    var length = NativeCollector.ReadTextSection(pid, module.BaseAddress, _textBuffer);
+                    if (length > 0)
                     {
-                        inMemoryHash = PeImageReader.Sha256Hex(textBytes);
+                        inMemoryHash = PeImageReader.Sha256Hex(_textBuffer.AsSpan(0, length));
                     }
 
                     hashed++;
@@ -218,7 +321,14 @@ public sealed class Win32EtwTelemetrySource : ITelemetrySource, IDisposable
                 });
             }
 
-            // PEB image base/size vs on-disk PE headers (hollowing detection).
+            // The header of the image in memory should match the file it was loaded from.
+            if (PeImageReader.TryParse(
+                    NativeCollector.ReadMemory(pid, imageBase, PeImageReader.HeaderProbeSize), out var mapped))
+            {
+                pebSize = mapped!.SizeOfImage;
+            }
+
+            var isRelocatable = false;
             var onDiskImageBase = imageBase;
             var onDiskImageSize = pebSize;
             var primaryPath = records[0].Path;
@@ -232,6 +342,7 @@ public sealed class Win32EtwTelemetrySource : ITelemetrySource, IDisposable
                 {
                     onDiskImageBase = headers.ImageBase;
                     onDiskImageSize = headers.SizeOfImage;
+                    isRelocatable = headers.IsRelocatable;
                 }
             }
 
@@ -250,6 +361,7 @@ public sealed class Win32EtwTelemetrySource : ITelemetrySource, IDisposable
                 PebImageSize = pebSize,
                 OnDiskImageBase = onDiskImageBase,
                 OnDiskImageSize = onDiskImageSize,
+                IsRelocatable = isRelocatable,
                 IsProtected = false,
                 IsWow64 = false,
                 StartedAtUtc = DateTimeOffset.UtcNow,
@@ -377,6 +489,15 @@ public sealed class Win32EtwTelemetrySource : ITelemetrySource, IDisposable
         _disposed = true;
         _etwSession?.Dispose();
     }
+}
+
+/// <summary>Images that one process loaded and that have not been looked at yet.</summary>
+[SupportedOSPlatform("windows")]
+internal sealed class PendingLoads(DateTimeOffset since)
+{
+    public DateTimeOffset Since { get; } = since;
+
+    public List<NativeCollector.ImageLoadEvent> Images { get; } = [];
 }
 
 /// <summary>Owns the native ETW session handle and stops/cleans it up on release.</summary>

@@ -114,16 +114,20 @@ public sealed class AgentApiClient
     /// <summary>Sends a batch, spooling it to disk when the API cannot be reached.</summary>
     public async Task<bool> SendEventsAsync(EventsRequest batch, CancellationToken ct)
     {
-        var response = await PostJsonAsync("/api/v1/events", batch, batch.HostId, sign: true, ct)
-            .ConfigureAwait(false);
-
-        if (response is not null)
+        var allSent = true;
+        foreach (var part in EventBatches.Split(batch))
         {
-            return true;
+            var response = await PostJsonAsync("/api/v1/events", part, part.HostId, sign: true, ct)
+                .ConfigureAwait(false);
+
+            if (response is null)
+            {
+                await _spool.EnqueueAsync(part, ct).ConfigureAwait(false);
+                allSent = false;
+            }
         }
 
-        await _spool.EnqueueAsync(batch, ct).ConfigureAwait(false);
-        return false;
+        return allSent;
     }
 
     /// <summary>Replays spooled batches oldest-first. Stops at the first failure.</summary>

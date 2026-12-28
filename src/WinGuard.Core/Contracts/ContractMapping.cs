@@ -36,7 +36,7 @@ public static class ContractMapping
             IsProtected = snapshot.IsProtected,
             ObservedAtUtc = snapshot.ObservedAtUtc,
             Modules = snapshot.Modules.Select(m => m.ToDto()).ToList(),
-            MemoryRegions = snapshot.MemoryRegions.Select(r => r.ToDto()).ToList(),
+            MemoryRegions = snapshot.MemoryRegions.Where(r => r.IsExecutable).Select(r => r.ToDto()).ToList(),
         };
 
     public static ModuleDto ToDto(this ModuleRecord module)

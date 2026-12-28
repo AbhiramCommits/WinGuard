@@ -27,6 +27,10 @@ public sealed class DetectionOptions
         @"C:\Windows\SysWOW64",
         @"C:\Windows\WinSxS",
         @"C:\Windows\Microsoft.NET",
+        @"C:\Windows\SystemApps",
+        @"C:\Windows\assembly",
+        @"C:\Windows\UUS",
+        @"C:\ProgramData\Microsoft\Windows Defender\Platform",
         @"C:\Program Files",
         @"C:\Program Files (x86)",
     ];

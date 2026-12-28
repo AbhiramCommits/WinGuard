@@ -5,9 +5,10 @@
 //
 //   clean      do nothing
 //   load       load the DLL
-//   brief      load the DLL, unload it after two seconds
+//   brief      load the DLL and unload it at once
 //   inject     start a clean copy and make it load the DLL from outside
 //   patch      change one byte of code in a signed Windows DLL, in this process only
+//   header     change the image size in this process's own PE header
 //   private    put code in private memory
 //   rwx        put code in private memory that is also writable
 //   short      do nothing, for less than one sweep
@@ -85,6 +86,21 @@ int Patch()
     return 0;
 }
 
+int Header()
+{
+    auto* base = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
+    auto* pe = reinterpret_cast<IMAGE_NT_HEADERS*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    DWORD before = 0;
+    if (!VirtualProtect(pe, sizeof(*pe), PAGE_READWRITE, &before))
+    {
+        return Fail("VirtualProtect");
+    }
+
+    pe->OptionalHeader.SizeOfImage += 0x1000;
+    VirtualProtect(pe, sizeof(*pe), before, &before);
+    return 0;
+}
+
 int PrivateCode(DWORD protection)
 {
     void* memory = VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
@@ -128,7 +144,6 @@ int wmain(int argc, wchar_t** argv)
         }
         if (mode == L"brief")
         {
-            Sleep(2000);
             FreeLibrary(module);
         }
     }
@@ -139,6 +154,10 @@ int wmain(int argc, wchar_t** argv)
     else if (mode == L"patch")
     {
         result = Patch();
+    }
+    else if (mode == L"header")
+    {
+        result = Header();
     }
     else if (mode == L"private")
     {

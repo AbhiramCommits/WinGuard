@@ -134,6 +134,7 @@ $tests = [ordered]@{
     "load-far" = "load 60 `"$far`""
     "inject" = "inject 60 `"$far`""
     "patch" = "patch 60"
+    "header" = "header 60"
     "private" = "private 60"
     "rwx" = "rwx 60"
 }
@@ -177,10 +178,11 @@ try {
     Start-Sleep 45
     $summary.serviceStatus = "$((Get-Service WinGuardAgent).Status)"
     $summary.serviceProcesses = $total
+    # Uninstalling deletes the folder the recording is in.
+    Copy-Item "$service\data\spool\service.jsonl" "$Out/service.jsonl"
     & packaging/uninstall-service.ps1 -InstallPath $service | Out-Host
 } catch { $summary.serviceStatus = "failed: $_" }
 Start-Sleep 3
-if (Test-Path "$service\data\spool\service.jsonl") { Copy-Item "$service\data\spool\service.jsonl" "$Out/service.jsonl" }
 Get-WinEvent -LogName Application -MaxEvents 40 -ErrorAction SilentlyContinue | Where-Object { $_.Message -match "WinGuard" } |
     ForEach-Object { $_.Message.Substring(0, [Math]::Min(600, $_.Message.Length)) } | Set-Content "$Out/service-events.log"
 
