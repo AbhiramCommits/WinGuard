@@ -1,0 +1,24 @@
+name: record on Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/real-windows]
+
+jobs:
+  record:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Record
+        shell: pwsh
+        run: ./scripts/record-windows.ps1 -Out recordings
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recordings
+          path: recordings/

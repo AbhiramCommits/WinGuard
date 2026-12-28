@@ -35,7 +35,13 @@ if (OperatingSystem.IsWindows())
 {
     // Real Win32/ETW collector. Only registered on Windows; the type itself
     // throws PlatformNotSupportedException anywhere else.
-    builder.Services.AddSingleton<ITelemetrySource, Win32EtwTelemetrySource>();
+    builder.Services.AddSingleton<Win32EtwTelemetrySource>();
+    var capture = builder.Configuration.GetSection(CaptureOptions.SectionName).Get<CaptureOptions>();
+    builder.Services.AddSingleton<ITelemetrySource>(sp =>
+    {
+        var source = sp.GetRequiredService<Win32EtwTelemetrySource>();
+        return string.IsNullOrEmpty(capture?.Path) ? source : new CapturingTelemetrySource(source, capture);
+    });
 }
 else
 {
